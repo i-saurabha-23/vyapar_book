@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cherry_toast/cherry_toast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:vyapar_book/config/app_routes.dart';
 import 'package:vyapar_book/config/app_sizes.dart';
@@ -37,11 +38,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final authViewModel = context.read<AuthViewModel>();
+    final phoneDigits = _phoneController.text.trim();
     final success = await authViewModel.register(
       organizationName: _organizationController.text,
       ownerName: _ownerNameController.text,
       email: _emailController.text,
-      phone: _phoneController.text,
+      phone: '+91$phoneDigits',
       password: _passwordController.text,
     );
 
@@ -127,18 +129,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.next,
                           labelText: 'Phone',
-                          hintText: '+91 9876543210',
+                          hintText: '9876543210',
+                          prefixText: '+91 ',
+                          maxLength: 10,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
-                            if (trimmed.isEmpty) {
+                            if (trimmed.isEmpty || trimmed.length != 10) {
                               return 'Phone is required';
                             }
-                            final digitsOnly = trimmed.replaceAll(
-                              RegExp(r'[^0-9]'),
-                              '',
-                            );
-                            if (digitsOnly.length < 10) {
-                              return 'Enter a valid phone number';
+                            if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(trimmed)) {
+                              return 'Enter a valid Indian mobile number';
                             }
                             return null;
                           },

@@ -14,7 +14,8 @@ class SplashViewModel extends ChangeNotifier {
     _isInitialized = true;
     notifyListeners();
 
-    if (authViewModel.isLoggedIn) {
+    final hasActiveSession = await authViewModel.restoreActiveSession();
+    if (hasActiveSession) {
       return AppRoutePaths.dashboard;
     }
 

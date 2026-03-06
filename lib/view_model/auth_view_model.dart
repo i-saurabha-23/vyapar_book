@@ -59,19 +59,11 @@ class AuthViewModel extends ChangeNotifier {
         return false;
       }
 
-      final userSnapshot =
-          await _firestoreClient.collection('users').doc(uid).get();
-      if (!userSnapshot.exists || userSnapshot.data() == null) {
+      final loaded = await _loadAndValidateUser(uid: uid);
+      if (!loaded) {
         await _authClient.signOut();
-        _setError('User profile not found. Please register first.');
         return false;
       }
-
-      _currentUser = AuthUser.fromMap(
-        uid: uid,
-        map: userSnapshot.data()!,
-      );
-      notifyListeners();
       return true;
     } on FirebaseAuthException catch (e) {
       _setError(_mapAuthError(e));
@@ -94,12 +86,17 @@ class AuthViewModel extends ChangeNotifier {
     required String phone,
     required String password,
   }) async {
+    final normalizedPhone = phone.trim();
     if (organizationName.trim().isEmpty ||
         ownerName.trim().isEmpty ||
         email.trim().isEmpty ||
-        phone.trim().isEmpty ||
+        normalizedPhone.isEmpty ||
         password.isEmpty) {
       _setError('All fields are required.');
+      return false;
+    }
+    if (!RegExp(r'^\+91[6-9][0-9]{9}$').hasMatch(normalizedPhone)) {
+      _setError('Phone must be a valid +91 Indian mobile number.');
       return false;
     }
 
@@ -108,8 +105,20 @@ class AuthViewModel extends ChangeNotifier {
 
     User? createdUser;
     try {
+      final cleanedEmail = email.trim();
+      final cleanedPhone = normalizedPhone;
+
+      if (await _isFieldTaken('email', cleanedEmail)) {
+        _setError('This email is already registered.');
+        return false;
+      }
+      if (await _isFieldTaken('phone', cleanedPhone)) {
+        _setError('This phone number is already registered.');
+        return false;
+      }
+
       final credential = await _authClient.createUserWithEmailAndPassword(
-        email: email.trim(),
+        email: cleanedEmail,
         password: password,
       );
       createdUser = credential.user;
@@ -120,31 +129,20 @@ class AuthViewModel extends ChangeNotifier {
       }
 
       final vyaparId = await _generateUniqueVyaparId();
-      final cleanedPhone = phone.trim();
 
       final userData = <String, dynamic>{
         'uid': uid,
         'vyaparId': vyaparId,
         'organizationName': organizationName.trim(),
         'ownerName': ownerName.trim(),
-        'email': email.trim(),
+        'email': cleanedEmail,
         'phone': cleanedPhone,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
       await _firestoreClient.collection('users').doc(uid).set(userData);
-
-      _currentUser = AuthUser(
-        uid: uid,
-        vyaparId: vyaparId,
-        organizationName: organizationName.trim(),
-        ownerName: ownerName.trim(),
-        email: email.trim(),
-        phone: cleanedPhone,
-      );
-      notifyListeners();
-      return true;
+      return _loadAndValidateUser(uid: uid);
     } on FirebaseAuthException catch (e) {
       _setError(_mapAuthError(e));
       return false;
@@ -169,6 +167,48 @@ class AuthViewModel extends ChangeNotifier {
     await _authClient.signOut();
     _currentUser = null;
     notifyListeners();
+  }
+
+  Future<bool> restoreActiveSession() async {
+    _setError(null);
+    try {
+      final activeUser = await _getActiveUser();
+      if (activeUser == null) {
+        _currentUser = null;
+        notifyListeners();
+        return false;
+      }
+
+      final loaded = await _loadAndValidateUser(uid: activeUser.uid);
+      if (!loaded) {
+        await _authClient.signOut();
+        _currentUser = null;
+        notifyListeners();
+        return false;
+      }
+      return true;
+    } catch (_) {
+      _currentUser = null;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<User?> _getActiveUser() async {
+    final current = _authClient.currentUser;
+    if (current != null) {
+      return current;
+    }
+
+    try {
+      final restored = await _authClient
+          .authStateChanges()
+          .first
+          .timeout(const Duration(seconds: 3));
+      return restored;
+    } catch (_) {
+      return _authClient.currentUser;
+    }
   }
 
   Future<String> _generateUniqueVyaparId() async {
@@ -201,6 +241,86 @@ class AuthViewModel extends ChangeNotifier {
       plugin: 'cloud_firestore',
       message: 'Unable to generate unique Vyapar ID.',
     );
+  }
+
+  Future<bool> _loadAndValidateUser({required String uid}) async {
+    final userSnapshot = await _firestoreClient.collection('users').doc(uid).get();
+    final data = userSnapshot.data();
+    if (!userSnapshot.exists || data == null) {
+      _setError('User profile not found. Please register first.');
+      return false;
+    }
+
+    final email = (data['email'] ?? '').toString().trim();
+    final phone = (data['phone'] ?? '').toString().trim();
+    final vyaparId = (data['vyaparId'] ?? '').toString().trim();
+
+    if (email.isEmpty || phone.isEmpty || vyaparId.isEmpty) {
+      _setError('User profile is incomplete.');
+      return false;
+    }
+
+    final emailUnique = await _isUniqueFieldForUser(
+      field: 'email',
+      value: email,
+      uid: uid,
+    );
+    if (!emailUnique) {
+      _setError('Email is already used by another account.');
+      return false;
+    }
+
+    final phoneUnique = await _isUniqueFieldForUser(
+      field: 'phone',
+      value: phone,
+      uid: uid,
+    );
+    if (!phoneUnique) {
+      _setError('Phone is already used by another account.');
+      return false;
+    }
+
+    final vyaparIdUnique = await _isUniqueFieldForUser(
+      field: 'vyaparId',
+      value: vyaparId,
+      uid: uid,
+    );
+    if (!vyaparIdUnique) {
+      _setError('Vyapar ID is already used by another account.');
+      return false;
+    }
+
+    _currentUser = AuthUser.fromMap(uid: uid, map: data);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> _isFieldTaken(String field, String value) async {
+    if (value.isEmpty) return false;
+    final snapshot = await _firestoreClient
+        .collection('users')
+        .where(field, isEqualTo: value)
+        .limit(1)
+        .get();
+    return snapshot.docs.isNotEmpty;
+  }
+
+  Future<bool> _isUniqueFieldForUser({
+    required String field,
+    required String value,
+    required String uid,
+  }) async {
+    final snapshot = await _firestoreClient
+        .collection('users')
+        .where(field, isEqualTo: value)
+        .limit(2)
+        .get();
+
+    if (snapshot.docs.isEmpty) return false;
+    if (snapshot.docs.length == 1) {
+      return snapshot.docs.first.id == uid;
+    }
+    return false;
   }
 
   String _mapAuthError(FirebaseAuthException e) {

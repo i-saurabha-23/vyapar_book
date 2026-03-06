@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:vyapar_book/config/app_sizes.dart';
 import 'package:vyapar_book/view/auth/login_screen.dart';
 import 'package:vyapar_book/view/auth/register_screen.dart';
 import 'package:vyapar_book/view/splash/splash_screen.dart';
+import 'package:vyapar_book/view_model/auth_view_model.dart';
 import 'package:vyapar_book/widgets/widgets.dart';
 
 abstract final class AppRoutePaths {
@@ -104,12 +106,54 @@ abstract final class AppRoutes {
         name: 'register',
         builder: (context, state) => const RegisterScreen(),
       ),
-      ...menus.map(
-        (menu) => GoRoute(
-          path: menu.path,
-          name: menu.title.toLowerCase().replaceAll(' ', '_'),
-          builder: (context, state) => _MenuScreen(title: menu.title),
-        ),
+      ShellRoute(
+        builder: (context, state, child) {
+          return AppShellScaffold(
+            currentPath: state.uri.path,
+            destinations: menus
+                .map(
+                  (menu) => AppShellDestination(
+                    title: menu.title,
+                    path: menu.path,
+                    icon: menu.icon,
+                  ),
+                )
+                .toList(growable: false),
+            onSelectPath: (path) {
+              if (state.uri.path != path) {
+                context.go(path);
+              }
+            },
+            onLogout: () async {
+              final authViewModel = context.read<AuthViewModel>();
+              final shouldLogout = await showAppConfirmDialog(
+                context: context,
+                title: 'Logout',
+                message: 'Do you want to logout from Vyapar Book?',
+                confirmText: 'Logout',
+                isDestructive: true,
+              );
+              if (!shouldLogout) return;
+              await authViewModel.logout();
+              if (context.mounted) {
+                context.go(AppRoutePaths.login);
+              }
+            },
+            child: child,
+          );
+        },
+        routes: menus
+            .map(
+              (menu) => GoRoute(
+                path: menu.path,
+                name: menu.title.toLowerCase().replaceAll(' ', '_'),
+                pageBuilder: (context, state) => NoTransitionPage<void>(
+                  key: state.pageKey,
+                  child: _MenuScreen(title: menu.title),
+                ),
+              ),
+            )
+            .toList(growable: false),
       ),
     ],
   );
@@ -122,121 +166,118 @@ class _MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: AppInsets.screen,
-        children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                AppGaps.vSm,
-                Text(
-                  'Reusable card, list and table widgets are active for consistency.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                AppGaps.vMd,
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppCancelButton(
-                        label: 'Cancel',
-                        onPressed: () {},
-                      ),
+    return ListView(
+      padding: AppInsets.screen,
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              AppGaps.vSm,
+              Text(
+                'Reusable card, list and table widgets are active for consistency.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              AppGaps.vMd,
+              Row(
+                children: [
+                  Expanded(
+                    child: AppCancelButton(
+                      label: 'Cancel',
+                      onPressed: () {},
                     ),
-                    AppGaps.hSm,
-                    Expanded(
-                      child: AppDeleteButton(
-                        label: 'Delete',
-                        onPressed: () {},
-                      ),
+                  ),
+                  AppGaps.hSm,
+                  Expanded(
+                    child: AppDeleteButton(
+                      label: 'Delete',
+                      onPressed: () {},
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          AppGaps.vMd,
-          AppCard(
-            child: Column(
-              children: const [
-                AppListItem(
-                  title: 'Quick Action 1',
-                  subtitle: 'Standardized list item component',
-                  leading: Icon(Icons.bolt_outlined),
-                ),
-                Divider(height: 1),
-                AppListItem(
-                  title: 'Quick Action 2',
-                  subtitle: 'Same spacing and style across modules',
-                  leading: Icon(Icons.checklist_outlined),
-                ),
-              ],
-            ),
+        ),
+        AppGaps.vMd,
+        AppCard(
+          child: Column(
+            children: const [
+              AppListItem(
+                title: 'Quick Action 1',
+                subtitle: 'Standardized list item component',
+                leading: Icon(Icons.bolt_outlined),
+              ),
+              Divider(height: 1),
+              AppListItem(
+                title: 'Quick Action 2',
+                subtitle: 'Same spacing and style across modules',
+                leading: Icon(Icons.checklist_outlined),
+              ),
+            ],
           ),
-          AppGaps.vMd,
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text('Header Row Table'),
-                SizedBox(height: 8),
-                AppDataTable(
-                  type: AppTableType.headerRow,
-                  headers: ['Item', 'Status'],
-                  rows: [
-                    [
-                      DataCell(Text('Sample 1')),
-                      DataCell(Text('Ready')),
-                    ],
-                    [
-                      DataCell(Text('Sample 2')),
-                      DataCell(Text('Pending')),
-                    ],
+        ),
+        AppGaps.vMd,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Text('Header Row Table'),
+              SizedBox(height: 8),
+              AppDataTable(
+                type: AppTableType.headerRow,
+                headers: ['Item', 'Status'],
+                rows: [
+                  [
+                    DataCell(Text('Sample 1')),
+                    DataCell(Text('Ready')),
                   ],
-                ),
-                SizedBox(height: 16),
-                Text('Header Column Table'),
-                SizedBox(height: 8),
-                AppDataTable(
-                  type: AppTableType.headerColumn,
-                  rows: [
-                    [
-                      DataCell(Text('Customers')),
-                      DataCell(Text('124')),
-                    ],
-                    [
-                      DataCell(Text('Vendors')),
-                      DataCell(Text('38')),
-                    ],
+                  [
+                    DataCell(Text('Sample 2')),
+                    DataCell(Text('Pending')),
                   ],
-                ),
-                SizedBox(height: 16),
-                Text('Header Row + Column Table'),
-                SizedBox(height: 8),
-                AppDataTable(
-                  type: AppTableType.headerRowAndColumn,
-                  headers: ['Type', 'Amount', 'Status'],
-                  rows: [
-                    [
-                      DataCell(Text('Invoice')),
-                      DataCell(Text('INR 12,500')),
-                      DataCell(Text('Paid')),
-                    ],
-                    [
-                      DataCell(Text('Purchase')),
-                      DataCell(Text('INR 8,200')),
-                      DataCell(Text('Due')),
-                    ],
+                ],
+              ),
+              SizedBox(height: 16),
+              Text('Header Column Table'),
+              SizedBox(height: 8),
+              AppDataTable(
+                type: AppTableType.headerColumn,
+                rows: [
+                  [
+                    DataCell(Text('Customers')),
+                    DataCell(Text('124')),
                   ],
-                ),
-              ],
-            ),
+                  [
+                    DataCell(Text('Vendors')),
+                    DataCell(Text('38')),
+                  ],
+                ],
+              ),
+              SizedBox(height: 16),
+              Text('Header Row + Column Table'),
+              SizedBox(height: 8),
+              AppDataTable(
+                type: AppTableType.headerRowAndColumn,
+                headers: ['Type', 'Amount', 'Status'],
+                rows: [
+                  [
+                    DataCell(Text('Invoice')),
+                    DataCell(Text('INR 12,500')),
+                    DataCell(Text('Paid')),
+                  ],
+                  [
+                    DataCell(Text('Purchase')),
+                    DataCell(Text('INR 8,200')),
+                    DataCell(Text('Due')),
+                  ],
+                ],
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
