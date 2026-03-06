@@ -6,11 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:vyapar_book/model/auth_user.dart';
 
 class AuthViewModel extends ChangeNotifier {
-  AuthViewModel({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth,
-        _firestore = firestore;
+  AuthViewModel({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth,
+      _firestore = firestore;
 
   final FirebaseAuth? _auth;
   final FirebaseFirestore? _firestore;
@@ -36,10 +34,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     if (email.trim().isEmpty || password.isEmpty) {
       _setError('Email and password are required.');
       return false;
@@ -169,6 +164,93 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> saveProfileDetails({
+    required String documentPrefix,
+    required String gstState,
+    required String gstStateCode,
+    required String gstNumber,
+    required String bankName,
+    required String bankAccountNumber,
+    required String bankAccountHolderName,
+    required String bankIfscCode,
+    required String bankBranch,
+    String? companyLogoBase64,
+    String? companyLogoFileName,
+  }) async {
+    final activeUser = _currentUser;
+    if (activeUser == null) {
+      _setError('No active user profile found.');
+      return false;
+    }
+
+    final cleanedPrefix = documentPrefix.trim().toUpperCase();
+    final cleanedGstState = gstState.trim();
+    final cleanedGstStateCode = gstStateCode.trim();
+    final cleanedGstNumber = gstNumber.trim().toUpperCase();
+    final cleanedBankName = bankName.trim();
+    final cleanedBankAccountNumber = bankAccountNumber.trim();
+    final cleanedBankAccountHolderName = bankAccountHolderName.trim();
+    final cleanedBankIfscCode = bankIfscCode.trim().toUpperCase();
+    final cleanedBankBranch = bankBranch.trim();
+    final cleanedCompanyLogoBase64 = companyLogoBase64?.trim();
+    final cleanedCompanyLogoFileName = companyLogoFileName?.trim();
+
+    _setError(null);
+    _setLoading(true);
+
+    try {
+      final payload = <String, dynamic>{
+        'documentPrefix': cleanedPrefix,
+        'gstState': cleanedGstState,
+        'gstStateCode': cleanedGstStateCode,
+        'gstNumber': cleanedGstNumber,
+        'bankName': cleanedBankName,
+        'bankAccountNumber': cleanedBankAccountNumber,
+        'bankAccountHolderName': cleanedBankAccountHolderName,
+        'bankIfscCode': cleanedBankIfscCode,
+        'bankBranch': cleanedBankBranch,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (cleanedCompanyLogoBase64 != null &&
+          cleanedCompanyLogoBase64.isNotEmpty) {
+        payload['companyLogoBase64'] = cleanedCompanyLogoBase64;
+      }
+      if (cleanedCompanyLogoFileName != null &&
+          cleanedCompanyLogoFileName.isNotEmpty) {
+        payload['companyLogoFileName'] = cleanedCompanyLogoFileName;
+      }
+
+      await _firestoreClient
+          .collection('users')
+          .doc(activeUser.uid)
+          .set(payload, SetOptions(merge: true));
+
+      _currentUser = activeUser.copyWith(
+        documentPrefix: cleanedPrefix,
+        gstState: cleanedGstState,
+        gstStateCode: cleanedGstStateCode,
+        gstNumber: cleanedGstNumber,
+        bankName: cleanedBankName,
+        bankAccountNumber: cleanedBankAccountNumber,
+        bankAccountHolderName: cleanedBankAccountHolderName,
+        bankIfscCode: cleanedBankIfscCode,
+        bankBranch: cleanedBankBranch,
+        companyLogoBase64: cleanedCompanyLogoBase64,
+        companyLogoFileName: cleanedCompanyLogoFileName,
+      );
+      notifyListeners();
+      return true;
+    } on FirebaseException catch (e) {
+      _setError(e.message ?? 'Unable to save profile details.');
+      return false;
+    } catch (_) {
+      _setError('Something went wrong while saving profile details.');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<bool> restoreActiveSession() async {
     _setError(null);
     try {
@@ -201,10 +283,9 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     try {
-      final restored = await _authClient
-          .authStateChanges()
-          .first
-          .timeout(const Duration(seconds: 3));
+      final restored = await _authClient.authStateChanges().first.timeout(
+        const Duration(seconds: 3),
+      );
       return restored;
     } catch (_) {
       return _authClient.currentUser;
@@ -244,7 +325,10 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   Future<bool> _loadAndValidateUser({required String uid}) async {
-    final userSnapshot = await _firestoreClient.collection('users').doc(uid).get();
+    final userSnapshot = await _firestoreClient
+        .collection('users')
+        .doc(uid)
+        .get();
     final data = userSnapshot.data();
     if (!userSnapshot.exists || data == null) {
       _setError('User profile not found. Please register first.');

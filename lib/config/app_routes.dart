@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:vyapar_book/config/app_sizes.dart';
 import 'package:vyapar_book/view/auth/login_screen.dart';
 import 'package:vyapar_book/view/auth/register_screen.dart';
+import 'package:vyapar_book/view/party/party.dart';
+import 'package:vyapar_book/view/profile/profile_screen.dart';
 import 'package:vyapar_book/view/splash/splash_screen.dart';
 import 'package:vyapar_book/view_model/auth_view_model.dart';
 import 'package:vyapar_book/widgets/widgets.dart';
@@ -14,13 +16,24 @@ abstract final class AppRoutePaths {
   static const String register = '/register';
   static const String dashboard = '/dashboard';
   static const String customers = '/customers';
+  static const String customerCreate = '/customers/new';
+  static const String customerView = '/customers/:partyId';
+  static const String customerEdit = '/customers/:partyId/edit';
   static const String vendors = '/vendors';
+  static const String vendorCreate = '/vendors/new';
+  static const String vendorView = '/vendors/:partyId';
+  static const String vendorEdit = '/vendors/:partyId/edit';
   static const String quotations = '/quotations';
   static const String purchaseOrders = '/purchase-orders';
   static const String invoices = '/invoices';
   static const String profile = '/profile';
   static const String about = '/about';
   static const String settings = '/settings';
+
+  static String customerViewPath(String partyId) => '/customers/$partyId';
+  static String customerEditPath(String partyId) => '/customers/$partyId/edit';
+  static String vendorViewPath(String partyId) => '/vendors/$partyId';
+  static String vendorEditPath(String partyId) => '/vendors/$partyId/edit';
 }
 
 class AppMenuItem {
@@ -142,18 +155,87 @@ abstract final class AppRoutes {
             child: child,
           );
         },
-        routes: menus
-            .map(
-              (menu) => GoRoute(
-                path: menu.path,
-                name: menu.title.toLowerCase().replaceAll(' ', '_'),
-                pageBuilder: (context, state) => NoTransitionPage<void>(
-                  key: state.pageKey,
-                  child: _MenuScreen(title: menu.title),
+        routes:
+            menus
+                .map(
+                  (menu) => GoRoute(
+                    path: menu.path,
+                    name: menu.title.toLowerCase().replaceAll(' ', '_'),
+                    pageBuilder: (context, state) => NoTransitionPage<void>(
+                      key: state.pageKey,
+                      child: menu.path == AppRoutePaths.profile
+                          ? const ProfileScreen()
+                          : menu.path == AppRoutePaths.customers
+                          ? const PartyListScreen(type: PartyType.customer)
+                          : menu.path == AppRoutePaths.vendors
+                          ? const PartyListScreen(type: PartyType.vendor)
+                          : _MenuScreen(title: menu.title),
+                    ),
+                  ),
+                )
+                .toList()
+              ..addAll([
+                GoRoute(
+                  path: AppRoutePaths.customerCreate,
+                  name: 'customer_create',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: const PartyFormScreen(type: PartyType.customer),
+                  ),
                 ),
-              ),
-            )
-            .toList(growable: false),
+                GoRoute(
+                  path: AppRoutePaths.customerView,
+                  name: 'customer_view',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: PartyViewScreen(
+                      type: PartyType.customer,
+                      partyId: state.pathParameters['partyId'] ?? '',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.customerEdit,
+                  name: 'customer_edit',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: PartyFormScreen(
+                      type: PartyType.customer,
+                      partyId: state.pathParameters['partyId'] ?? '',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.vendorCreate,
+                  name: 'vendor_create',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: const PartyFormScreen(type: PartyType.vendor),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.vendorView,
+                  name: 'vendor_view',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: PartyViewScreen(
+                      type: PartyType.vendor,
+                      partyId: state.pathParameters['partyId'] ?? '',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.vendorEdit,
+                  name: 'vendor_edit',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: PartyFormScreen(
+                      type: PartyType.vendor,
+                      partyId: state.pathParameters['partyId'] ?? '',
+                    ),
+                  ),
+                ),
+              ]),
       ),
     ],
   );
@@ -183,17 +265,11 @@ class _MenuScreen extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: AppCancelButton(
-                      label: 'Cancel',
-                      onPressed: () {},
-                    ),
+                    child: AppCancelButton(label: 'Cancel', onPressed: () {}),
                   ),
                   AppGaps.hSm,
                   Expanded(
-                    child: AppDeleteButton(
-                      label: 'Delete',
-                      onPressed: () {},
-                    ),
+                    child: AppDeleteButton(label: 'Delete', onPressed: () {}),
                   ),
                 ],
               ),
@@ -229,14 +305,8 @@ class _MenuScreen extends StatelessWidget {
                 type: AppTableType.headerRow,
                 headers: ['Item', 'Status'],
                 rows: [
-                  [
-                    DataCell(Text('Sample 1')),
-                    DataCell(Text('Ready')),
-                  ],
-                  [
-                    DataCell(Text('Sample 2')),
-                    DataCell(Text('Pending')),
-                  ],
+                  [DataCell(Text('Sample 1')), DataCell(Text('Ready'))],
+                  [DataCell(Text('Sample 2')), DataCell(Text('Pending'))],
                 ],
               ),
               SizedBox(height: 16),
@@ -245,14 +315,8 @@ class _MenuScreen extends StatelessWidget {
               AppDataTable(
                 type: AppTableType.headerColumn,
                 rows: [
-                  [
-                    DataCell(Text('Customers')),
-                    DataCell(Text('124')),
-                  ],
-                  [
-                    DataCell(Text('Vendors')),
-                    DataCell(Text('38')),
-                  ],
+                  [DataCell(Text('Customers')), DataCell(Text('124'))],
+                  [DataCell(Text('Vendors')), DataCell(Text('38'))],
                 ],
               ),
               SizedBox(height: 16),

@@ -15,6 +15,9 @@ class AppTextField extends StatelessWidget {
     this.maxLength,
     this.inputFormatters,
     this.validator,
+    this.onChanged,
+    this.enabled = true,
+    this.readOnly = false,
   });
 
   final TextEditingController? controller;
@@ -28,6 +31,9 @@ class AppTextField extends StatelessWidget {
   final int? maxLength;
   final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
+  final bool enabled;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +45,9 @@ class AppTextField extends StatelessWidget {
       maxLength: maxLength,
       inputFormatters: inputFormatters,
       validator: validator,
+      onChanged: onChanged,
+      enabled: enabled,
+      readOnly: readOnly,
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
