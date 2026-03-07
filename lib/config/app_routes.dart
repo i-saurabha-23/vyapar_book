@@ -6,6 +6,7 @@ import 'package:vyapar_book/view/auth/login_screen.dart';
 import 'package:vyapar_book/view/auth/register_screen.dart';
 import 'package:vyapar_book/view/party/party.dart';
 import 'package:vyapar_book/view/profile/profile_screen.dart';
+import 'package:vyapar_book/view/quotation/quotation.dart';
 import 'package:vyapar_book/view/splash/splash_screen.dart';
 import 'package:vyapar_book/view_model/auth_view_model.dart';
 import 'package:vyapar_book/widgets/widgets.dart';
@@ -24,6 +25,10 @@ abstract final class AppRoutePaths {
   static const String vendorView = '/vendors/:partyId';
   static const String vendorEdit = '/vendors/:partyId/edit';
   static const String quotations = '/quotations';
+  static const String quotationCreate = '/quotations/new';
+  static const String quotationView = '/quotations/:quotationId';
+  static const String quotationEdit = '/quotations/:quotationId/edit';
+  static const String quotationReceivedView = '/quotations/received/:quotationId';
   static const String purchaseOrders = '/purchase-orders';
   static const String invoices = '/invoices';
   static const String profile = '/profile';
@@ -34,6 +39,11 @@ abstract final class AppRoutePaths {
   static String customerEditPath(String partyId) => '/customers/$partyId/edit';
   static String vendorViewPath(String partyId) => '/vendors/$partyId';
   static String vendorEditPath(String partyId) => '/vendors/$partyId/edit';
+  static String quotationViewPath(String quotationId) => '/quotations/$quotationId';
+  static String quotationEditPath(String quotationId) =>
+      '/quotations/$quotationId/edit';
+  static String quotationReceivedViewPath(String quotationId) =>
+      '/quotations/received/$quotationId';
 }
 
 class AppMenuItem {
@@ -169,12 +179,52 @@ abstract final class AppRoutes {
                           ? const PartyListScreen(type: PartyType.customer)
                           : menu.path == AppRoutePaths.vendors
                           ? const PartyListScreen(type: PartyType.vendor)
+                          : menu.path == AppRoutePaths.quotations
+                          ? const QuotationListScreen()
                           : _MenuScreen(title: menu.title),
                     ),
                   ),
                 )
                 .toList()
               ..addAll([
+                GoRoute(
+                  path: AppRoutePaths.quotationCreate,
+                  name: 'quotation_create',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: const QuotationFormScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.quotationReceivedView,
+                  name: 'quotation_received_view',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: QuotationReceivedViewScreen(
+                      quotationId: state.pathParameters['quotationId'] ?? '',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.quotationEdit,
+                  name: 'quotation_edit',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: QuotationFormScreen(
+                      quotationId: state.pathParameters['quotationId'],
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: AppRoutePaths.quotationView,
+                  name: 'quotation_view',
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: QuotationViewScreen(
+                      quotationId: state.pathParameters['quotationId'] ?? '',
+                    ),
+                  ),
+                ),
                 GoRoute(
                   path: AppRoutePaths.customerCreate,
                   name: 'customer_create',

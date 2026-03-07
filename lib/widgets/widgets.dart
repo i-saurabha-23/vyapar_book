@@ -5,4 +5,6 @@ export 'app_data_table.dart';
 export 'app_list_item.dart';
 export 'app_shell_scaffold.dart';
 export 'app_text_field.dart';
+export 'structured_text_editor.dart';
 export 'staggered_dots_wave.dart';
+export 'unicode_shortcut_text_field.dart';

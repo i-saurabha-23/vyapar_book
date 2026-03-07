@@ -283,10 +283,16 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     try {
-      final restored = await _authClient.authStateChanges().first.timeout(
-        const Duration(seconds: 3),
-      );
-      return restored;
+      await Future.any<void>([
+        _authClient
+            .authStateChanges()
+            .where((user) => user != null)
+            .cast<User>()
+            .first
+            .then((_) {}),
+        Future<void>.delayed(const Duration(milliseconds: 800)),
+      ]);
+      return _authClient.currentUser;
     } catch (_) {
       return _authClient.currentUser;
     }

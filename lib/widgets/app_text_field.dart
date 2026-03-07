@@ -7,6 +7,7 @@ class AppTextField extends StatelessWidget {
     this.controller,
     this.labelText,
     this.hintText,
+    this.textAlign = TextAlign.start,
     this.keyboardType,
     this.textInputAction,
     this.obscureText = false,
@@ -23,6 +24,7 @@ class AppTextField extends StatelessWidget {
   final TextEditingController? controller;
   final String? labelText;
   final String? hintText;
+  final TextAlign textAlign;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool obscureText;
@@ -39,6 +41,7 @@ class AppTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      textAlign: textAlign,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       obscureText: obscureText,

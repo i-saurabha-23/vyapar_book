@@ -249,65 +249,48 @@ class _PartyListScreenState extends State<PartyListScreen> {
                 );
               }
 
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: constraints.maxWidth,
-                      ),
-                      child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('Vyapar ID')),
-                          DataColumn(label: Text('Company Name')),
-                          DataColumn(label: Text('Owner')),
-                          DataColumn(label: Text('Email')),
-                          DataColumn(label: Text('Phone')),
-                          DataColumn(label: Text('Actions')),
-                        ],
-                        rows: sortedRecords
-                            .map(
-                              (record) => DataRow(
-                                cells: [
-                                  DataCell(Text(record.vyaparId)),
-                                  DataCell(Text(record.organizationName)),
-                                  DataCell(Text(record.ownerName)),
-                                  DataCell(Text(record.email)),
-                                  DataCell(Text(record.phone)),
-                                  DataCell(
-                                    PopupMenuButton<_RowAction>(
-                                      icon: const Icon(
-                                        Icons.more_vert_outlined,
-                                      ),
-                                      onSelected: (value) => _handleRowAction(
-                                        action: value,
-                                        record: record,
-                                      ),
-                                      itemBuilder: (context) => const [
-                                        PopupMenuItem<_RowAction>(
-                                          value: _RowAction.view,
-                                          child: Text('View'),
-                                        ),
-                                        PopupMenuItem<_RowAction>(
-                                          value: _RowAction.edit,
-                                          child: Text('Edit'),
-                                        ),
-                                        PopupMenuItem<_RowAction>(
-                                          value: _RowAction.delete,
-                                          child: Text('Delete'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+              return AppDataTable(
+                type: AppTableType.headerRow,
+                headers: const [
+                  'Vyapar ID',
+                  'Company Name',
+                  'Owner',
+                  'Email',
+                  'Phone',
+                  'Actions',
+                ],
+                rows: sortedRecords
+                    .map(
+                      (record) => [
+                        DataCell(Text(record.vyaparId)),
+                        DataCell(Text(record.organizationName)),
+                        DataCell(Text(record.ownerName)),
+                        DataCell(Text(record.email)),
+                        DataCell(Text(record.phone)),
+                        DataCell(
+                          PopupMenuButton<_RowAction>(
+                            icon: const Icon(Icons.more_vert_outlined),
+                            onSelected: (value) =>
+                                _handleRowAction(action: value, record: record),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem<_RowAction>(
+                                value: _RowAction.view,
+                                child: Text('View'),
                               ),
-                            )
-                            .toList(growable: false),
-                      ),
-                    ),
-                  );
-                },
+                              PopupMenuItem<_RowAction>(
+                                value: _RowAction.edit,
+                                child: Text('Edit'),
+                              ),
+                              PopupMenuItem<_RowAction>(
+                                value: _RowAction.delete,
+                                child: Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                    .toList(growable: false),
               );
             },
           ),
