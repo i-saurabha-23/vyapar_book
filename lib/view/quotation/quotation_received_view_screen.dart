@@ -30,7 +30,7 @@ class _QuotationReceivedViewScreenState
     extends State<QuotationReceivedViewScreen> {
   static const String _quotationPdfEndpoint = String.fromEnvironment(
     'QUOTATION_PDF_ENDPOINT',
-    defaultValue: 'https://fsh60pfq-3000.inc1.devtunnels.ms/quotation/pdf',
+    defaultValue: 'https://vyapar-book.vercel.app/quotation/pdf',
   );
 
   bool _isSubmitting = false;

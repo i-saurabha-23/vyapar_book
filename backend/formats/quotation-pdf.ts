@@ -215,6 +215,41 @@ function hasUsableExecutablePath(path: string): boolean {
   return existsSync(normalized);
 }
 
+function configureVercelChromiumRuntime(): void {
+  if (process.platform !== 'linux') return;
+
+  const vercelFlag = asString(process.env.VERCEL).toLowerCase();
+  const isVercelRuntime = vercelFlag === '1' || vercelFlag === 'true';
+  if (!isVercelRuntime) return;
+
+  // Older @sparticuz/chromium versions only initialize AL2023 libs when an AWS runtime hint exists.
+  if (
+    asString(process.env.AWS_EXECUTION_ENV).length === 0 &&
+    asString(process.env.AWS_LAMBDA_JS_RUNTIME).length === 0
+  ) {
+    process.env.AWS_LAMBDA_JS_RUNTIME = 'nodejs20.x';
+  }
+
+  if (asString(process.env.FONTCONFIG_PATH).length === 0) {
+    process.env.FONTCONFIG_PATH = '/tmp/fonts';
+  }
+
+  const libraryRoot = '/tmp/al2023/lib';
+  const existingLibraryPath = asString(process.env.LD_LIBRARY_PATH);
+  if (existingLibraryPath.length === 0) {
+    process.env.LD_LIBRARY_PATH = libraryRoot;
+    return;
+  }
+
+  const parts = existingLibraryPath
+    .split(':')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+  if (!parts.includes(libraryRoot)) {
+    process.env.LD_LIBRARY_PATH = [libraryRoot, ...parts].join(':');
+  }
+}
+
 function resolveLocalBrowserExecutablePath(): string {
   const candidates: string[] = [];
 
@@ -942,6 +977,8 @@ function buildTaxTableHtml(document: PdfQuotationDocument): string {
 export function buildQuotationHtml(document: PdfQuotationDocument): string {
   const totalQuantity = document.items.reduce((sum, item) => sum + item.quantity, 0);
   const fillerRowsCount = Math.max(0, MIN_ITEM_ROWS - document.items.length);
+  const hasItemRows = document.items.length + fillerRowsCount > 0;
+  const hasTaxBreakdown = document.gstTotal > 0;
   const issuedByName = document.issuer.name || 'Issuer';
   const partyName = document.party.name || 'Party';
 
@@ -1004,6 +1041,7 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
 
     .main-row {
       display: flex;
+      align-items: stretch;
     }
 
     .left-col {
@@ -1178,16 +1216,18 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     }
 
     .item-row > div:last-child { border-right: none; }
+    .item-row + .item-row > div { border-top: 1px solid #000; }
 
     .col-sl { flex: 0 0 4%; justify-content: center; text-align: center; }
-    .col-desc {
+    .item-row > .col-desc {
       flex: 0 0 33%;
       text-align: left;
-      display: block !important;
+      display: block;
+      align-self: stretch;
       white-space: normal;
       line-height: 1.2;
-      padding-top: 3px !important;
-      padding-bottom: 3px !important;
+      padding-top: 3px;
+      padding-bottom: 3px;
     }
     .col-hsn { flex: 0 0 8%; justify-content: center; text-align: center; }
     .col-qty { flex: 0 0 9%; justify-content: flex-end; text-align: right; }
@@ -1217,6 +1257,8 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
       font-weight: bold;
     }
 
+    .total-row.total-row-no-items { border-top: none; }
+
     .total-row > div {
       border-right: 1px solid #000;
       display: flex;
@@ -1235,7 +1277,7 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
 
     .amount-words {
       border: 1px solid #000;
-      border-top: none;
+      border-bottom: none;
       padding: 3px 6px;
       display: flex;
       justify-content: space-between;
@@ -1255,7 +1297,6 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     .tax-table {
       width: 100%;
       border-collapse: collapse;
-      border-bottom: 1px solid #000;
     }
 
     .tax-table th,
@@ -1272,6 +1313,13 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     .tax-words {
       font-size: 9px;
       padding: 4px 8px;
+    }
+
+    .tax-gap-bridge {
+      border-left: 1px solid #000;
+      border-right: 1px solid #000;
+      border-top: 1px solid #000;
+      height: 0;
     }
 
     .footer {
@@ -1464,7 +1512,7 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
           .join('')}
       </div>
 
-      <div class="total-row">
+      <div class="total-row${hasItemRows ? '' : ' total-row-no-items'}">
         <div class="col-sl"></div>
         <div class="col-desc text-right">Total</div>
         <div class="col-hsn"></div>
@@ -1484,7 +1532,11 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
       <div>E. &amp; O.E</div>
     </div>
 
-    ${buildTaxTableHtml(document)}
+    ${
+      hasTaxBreakdown
+        ? buildTaxTableHtml(document)
+        : '<div class="tax-gap-bridge" aria-hidden="true"></div>'
+    }
 
     <div class="footer no-break">
       <div class="footer-left">
@@ -1522,6 +1574,7 @@ async function resolveBrowserEngine(
 
   if (preferServerlessChromium && canUseServerlessChromium) {
     try {
+      configureVercelChromiumRuntime();
       const chromiumModule = await import('@sparticuz/chromium');
       const chromium = resolveDefaultExport(chromiumModule) as {
         args?: string[];
