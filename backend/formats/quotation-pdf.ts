@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const RUPEE_SYMBOL = '\u20B9';
+const NOTO_SANS_REGULAR_FONT_URL =
+  'https://github.com/notofonts/noto-fonts/raw/main/hinted/ttf/NotoSans/NotoSans-Regular.ttf';
 export const STANDARD_DPI = 96;
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
@@ -247,6 +249,34 @@ function configureVercelChromiumRuntime(): void {
     .filter((value) => value.length > 0);
   if (!parts.includes(libraryRoot)) {
     process.env.LD_LIBRARY_PATH = [libraryRoot, ...parts].join(':');
+  }
+}
+
+async function preloadChromiumUnicodeFonts(chromium: {
+  font?: (input: string) => Promise<string>;
+}): Promise<void> {
+  if (typeof chromium.font !== 'function') return;
+
+  const localFontCandidates = [
+    join(process.cwd(), 'assets', 'fonts', 'NotoSans-Regular.ttf'),
+    join(process.cwd(), 'backend', 'assets', 'fonts', 'NotoSans-Regular.ttf'),
+    join(process.cwd(), 'dist', 'assets', 'fonts', 'NotoSans-Regular.ttf'),
+  ];
+
+  for (const candidate of localFontCandidates) {
+    if (!existsSync(candidate)) continue;
+    try {
+      await chromium.font(candidate);
+      return;
+    } catch (_) {
+      // try the next candidate
+    }
+  }
+
+  try {
+    await chromium.font(NOTO_SANS_REGULAR_FONT_URL);
+  } catch (_) {
+    // Font preload is best-effort only.
   }
 }
 
@@ -1005,7 +1035,7 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: 'Noto Sans', 'DejaVu Sans', 'Arial Unicode MS', Arial, Helvetica, sans-serif;
       font-size: 10px;
       line-height: 1.3;
       color: #111827;
@@ -1171,8 +1201,16 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     .detail-cell:last-child { border-right: none; }
 
     .w25 { width: 25%; }
+    .w30 { width: 30%; }
     .w50 { width: 50%; }
+    .w70 { width: 70%; }
     .w100 { width: 100%; }
+
+    .detail-value-nowrap {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .items-section {
       border: 1px solid #000;
@@ -1219,9 +1257,11 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
     .item-row + .item-row > div { border-top: 1px solid #000; }
 
     .col-sl { flex: 0 0 4%; justify-content: center; text-align: center; }
-    .item-row > .col-desc {
+    .col-desc {
       flex: 0 0 33%;
       text-align: left;
+    }
+    .item-row > .col-desc {
       display: block;
       align-self: stretch;
       white-space: normal;
@@ -1229,12 +1269,19 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
       padding-top: 3px;
       padding-bottom: 3px;
     }
+    .items-header > .col-desc { text-align: center; }
     .col-hsn { flex: 0 0 8%; justify-content: center; text-align: center; }
     .col-qty { flex: 0 0 9%; justify-content: flex-end; text-align: right; }
     .col-rate { flex: 0 0 12%; justify-content: flex-end; text-align: right; }
     .col-discount { flex: 0 0 10%; justify-content: flex-end; text-align: right; }
     .col-gst { flex: 0 0 8%; justify-content: flex-end; text-align: right; }
     .col-amt { flex: 0 0 16%; justify-content: flex-end; text-align: right; }
+    .col-rate,
+    .col-discount,
+    .col-amt,
+    .grand-total {
+      font-family: 'Noto Sans', 'DejaVu Sans', 'Arial Unicode MS', Arial, Helvetica, sans-serif;
+    }
 
     .item-entry-title {
       display: block;
@@ -1421,34 +1468,35 @@ export function buildQuotationHtml(document: PdfQuotationDocument): string {
 
         <div class="right-col">
           <div class="detail-row">
-            <div class="detail-cell w25">Quotation No.</div>
-            <div class="detail-cell w25">${escapeHtml(document.quotationNumber || '-')}</div>
+            <div class="detail-cell w30">Quotation No.</div>
+            <div class="detail-cell w70 detail-value-nowrap">${escapeHtml(document.quotationNumber || '-')}</div>
+          </div>
+          <div class="detail-row">
             <div class="detail-cell w25">Dated</div>
             <div class="detail-cell w25">${formatIndianDate(document.quotationDate)}</div>
-          </div>
-          <div class="detail-row">
             <div class="detail-cell w25">Valid Until</div>
             <div class="detail-cell w25">${formatIndianDate(document.validTillDate)}</div>
+          </div>
+          <div class="detail-row">
             <div class="detail-cell w25">Validity (Days)</div>
             <div class="detail-cell w25">${document.validityDays}</div>
-          </div>
-          <div class="detail-row">
             <div class="detail-cell w25">Status</div>
             <div class="detail-cell w25">${escapeHtml(document.statusLabel)}</div>
+          </div>
+          <div class="detail-row">
             <div class="detail-cell w25">Revision</div>
             <div class="detail-cell w25">R${document.revision}</div>
-          </div>
-          <div class="detail-row">
             <div class="detail-cell w25">Financial Year</div>
             <div class="detail-cell w25">${escapeHtml(document.financialYear || '-')}</div>
-            <div class="detail-cell w25">Sender ID</div>
-            <div class="detail-cell w25">${escapeHtml(document.createdByVyaparId || '-')}</div>
           </div>
           <div class="detail-row">
+            <div class="detail-cell w25">Sender ID</div>
+            <div class="detail-cell w25 detail-value-nowrap">${escapeHtml(document.createdByVyaparId || '-')}</div>
             <div class="detail-cell w25">Recipient ID</div>
-            <div class="detail-cell w25">${escapeHtml(document.recipientVyaparId || '-')}</div>
-            <div class="detail-cell w25">Tax Mode</div>
-            <div class="detail-cell w25">${
+            <div class="detail-cell w25 detail-value-nowrap">${escapeHtml(document.recipientVyaparId || '-')}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-cell w100">Tax Mode: ${
               document.gstTotal > 0
                 ? document.isIntraStateTax
                   ? 'GST (Intra-State: CGST + SGST)'
@@ -1580,7 +1628,9 @@ async function resolveBrowserEngine(
         args?: string[];
         headless?: boolean | 'new';
         executablePath?: () => Promise<string>;
+        font?: (input: string) => Promise<string>;
       };
+      await preloadChromiumUnicodeFonts(chromium);
       const puppeteerCoreModule = await import('puppeteer-core');
       const launcher = resolveDefaultExport(
         puppeteerCoreModule,
